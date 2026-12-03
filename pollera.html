@@ -24,16 +24,13 @@
       // Para agregar una foto nueva, solo añade una línea aquí
       // (la imagen debe estar en ./publicidad/).
       const PUBLICIDADES = [
-        'SANDWICHJAMONQUESO.webp',
-        'PASTICHO.webp',
-        //'TEQUENOS.webp',
-        'SANDWICHITALIANO.webp',
-        'pollera.webp',
         'POLLOBROASTER.webp',
+        'pollera.webp',
         'POLLO-QUESO.webp',
+        'PASTICHO.webp',
+        'POLLOBRASA.webp',
         'ASIATICO.webp',
         'ASIATICOS.webp',
-        'POLLOBRASA.webp',
         'ENROLLADO.webp',
         'lumpias.webp',
         'SOPAS.webp',
@@ -46,28 +43,58 @@
       // Índice de la foto que toca mostrar
       let indicePublicidad = 0;
 
-      // Precarga: evita el fondo en blanco al cambiar de foto
-      (function precargarImagenes() {
-        PUBLICIDADES.forEach(function (img) {
-          if (img.indexOf('.gif') === -1) {
-            new Image().src = './publicidad/' + img;
-          }
-        });
+      // Guarda las imágenes en memoria para que el navegador no las suelte
+      const cacheImagenes = {};
+
+      function esGif(nombre) {
+        return nombre.indexOf('.gif') !== -1;
+      }
+
+      // Precarga una imagen y avisa cuando está lista (cb(true)) o falló (cb(false)).
+      // Si ya estaba cargada, responde de inmediato.
+      function precargar(nombre, cb) {
+        // Los GIF no se precargan (se reinician con ?t=)
+        if (esGif(nombre)) { cb(true); return; }
+
+        var im = cacheImagenes[nombre];
+        if (im && im.complete && im.naturalWidth > 0) { cb(true); return; }
+
+        im = new Image();
+        im.onload  = function () { cb(true); };
+        im.onerror = function () {
+          delete cacheImagenes[nombre]; // para reintentar la próxima vez
+          cb(false);
+        };
+        im.src = './publicidad/' + nombre;
+        cacheImagenes[nombre] = im;
+      }
+
+      // Precarga inicial: descarga todas una por una (no todas a la vez,
+      // para no ahogar la memoria/red de los televisores).
+      (function precargarTodas() {
+        var i = 0;
+        function siguiente() {
+          if (i >= PUBLICIDADES.length) return;
+          precargar(PUBLICIDADES[i++], siguiente);
+        }
+        siguiente();
       })();
 
       function cargarPublicidad() {
         const pollera = document.getElementById("pollera");
         const img = PUBLICIDADES[indicePublicidad];
-        let url = "./publicidad/" + img;
+        const siguiente = (indicePublicidad + 1) % PUBLICIDADES.length;
 
-        if (img.indexOf('.gif') !== -1) {
-          url += "?t=" + Date.now();
-        }
-
-        pollera.style.backgroundImage = "url('" + url + "')";
-
-        // avanza a la siguiente; al llegar al final vuelve al inicio
-        indicePublicidad = (indicePublicidad + 1) % PUBLICIDADES.length;
+        precargar(img, function (ok) {
+          if (ok) {
+            let url = "./publicidad/" + img;
+            if (esGif(img)) url += "?t=" + Date.now();
+            pollera.style.backgroundImage = "url('" + url + "')";
+          }
+          // Avanza (si falló, la salta) y deja lista la siguiente
+          indicePublicidad = siguiente;
+          precargar(PUBLICIDADES[siguiente], function () {});
+        });
       }
 
       function cargarData() {

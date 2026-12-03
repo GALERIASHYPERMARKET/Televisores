@@ -46,19 +46,23 @@
         menuMs: 50000,        // tiempo que se muestra la lista
         publiMs: 50000,       // tiempo que se muestra cada publicidad
         publiPorTurno: 1,     // publicidades seguidas antes de volver a bebidas
+        precargaMs: 8000,     // máximo que se espera por una imagen antes de saltarla
       };
+
+      // Imágenes que siempre se mantienen en memoria (logo y QR del menú).
+      // Si el fondo del menú (.fondo) es una imagen en jugos.css, agrégala aquí.
+      const FIJAS = [
+        '/logo.png',
+        '/images/qr-code.png',
+      ];
 
       const PUBLICIDAD = [
         './publicidad/BATIDOS.webp',
         './publicidad/chicha.webp',
-        './publicidad/COMIDA.webp',
-        './publicidad/SANDWICHPERNIL.webp',
         './publicidad/PCLASICO.webp',
-        './publicidad/SANDWICHGOURMET.webp',
         './publicidad/POLLO-QUESO.webp',
         './publicidad/papas.webp',
         './publicidad/COMIDA.webp',
-        './publicidad/ENROLLADO.webp',
         './publicidad/lumpias.webp',
       ];
 
@@ -90,6 +94,56 @@
         } catch (err) {
           console.warn('No se pudo actualizar jugos.json:', err.message);
         }
+      }
+
+      /* ============ PRECARGA CON IMÁGENES RETENIDAS EN MEMORIA ============
+         Guardamos el objeto Image mientras lo necesitamos, así el navegador
+         no suelta la imagen decodificada y no hay parpadeo al mostrarla.
+         Solo se retiene lo que se va a usar pronto (actual + siguiente),
+         para no llenar la memoria de los televisores. */
+      const retenidas = new Map(); // src -> Image
+
+      function precargar(src) {
+        const previa = retenidas.get(src);
+        if (previa && previa.complete && previa.naturalWidth > 0) {
+          return Promise.resolve(true);
+        }
+
+        return new Promise((resolve) => {
+          const im = new Image();
+          let cargada = false;
+          let fin = false;
+
+          const terminar = (ok) => {
+            if (fin) return;
+            fin = true;
+            clearTimeout(timer);
+            if (ok) retenidas.set(src, im);
+            resolve(ok);
+          };
+
+          const timer = setTimeout(() => terminar(cargada), CONFIG.precargaMs);
+
+          im.onload = () => {
+            cargada = true;
+            // decode() deja la imagen lista para pintar (si el navegador lo soporta)
+            if (typeof im.decode === 'function') {
+              im.decode().then(() => terminar(true), () => terminar(true));
+            } else {
+              terminar(true);
+            }
+          };
+          im.onerror = () => terminar(false);
+          im.src = src;
+        });
+      }
+
+      // Suelta de memoria todo lo que no esté en la lista
+      function retener(srcs) {
+        const mantener = new Set(srcs);
+        Array.from(retenidas.keys()).forEach((k) => {
+          if (!mantener.has(k)) retenidas.delete(k);
+        });
       }
 
       /* ============ RENDER ============ */
@@ -147,6 +201,17 @@
         return Math.ceil(productos.length / paginas);
       }
 
+      function itemsDePagina(pagina) {
+        const porPag = productosPorPagina();
+        const inicio = pagina * porPag;
+        return productos.slice(inicio, inicio + porPag);
+      }
+
+      // Fotos de las frutas de una página (para precargarlas)
+      function imagenesDePagina(pagina) {
+        return itemsDePagina(pagina).map((p) => p.imagen).filter(Boolean);
+      }
+
       function pintarPagina(pagina) {
         // Si es la misma página con los mismos datos, no se toca el DOM
         const firma = pagina + '|' + firmaDatos;
@@ -154,8 +219,7 @@
         firmaPintada = firma;
 
         const porPag = productosPorPagina();
-        const inicio = pagina * porPag;
-        const items = productos.slice(inicio, inicio + porPag);
+        const items = itemsDePagina(pagina);
         const porColumna = Math.ceil(porPag / columnas.length);
 
         columnas.forEach((col, c) => {
@@ -176,28 +240,46 @@
         publiImagen.style.backgroundImage = '';
       }
 
-      function mostrarPubli() {
-        publiImagen.style.backgroundImage = `url('${PUBLICIDAD[indicePubli]}')`;
-        indicePubli = (indicePubli + 1) % PUBLICIDAD.length;
+      function proximaPubli() {
+        return PUBLICIDAD.length ? PUBLICIDAD[indicePubli % PUBLICIDAD.length] : null;
+      }
+
+      // paginaSig = página del menú que toca después de la publicidad
+      async function mostrarPubli(paginaSig) {
+        let src = null;
+        for (let intento = 0; intento < PUBLICIDAD.length; intento++) {
+          const candidata = PUBLICIDAD[indicePubli % PUBLICIDAD.length];
+          indicePubli = (indicePubli + 1) % PUBLICIDAD.length;
+          if (await precargar(candidata)) {
+            src = candidata;
+            break;
+          }
+          console.warn('No se pudo cargar la imagen:', candidata);
+        }
+        if (!src) return false;
+
+        publiImagen.style.backgroundImage = `url('${src}')`;
         escenaMenu.classList.remove('activa');
         escenaMenu.setAttribute('aria-hidden', 'true');
         escenaPubli.classList.add('activa');
         escenaPubli.removeAttribute('aria-hidden');
-        precargarSiguiente();
-      }
 
-      // Solo se precarga la siguiente (no las 12 a la vez) para cuidar la RAM del TV
-      function precargarSiguiente() {
-        if (!PUBLICIDAD.length) return;
-        const img = new Image();
-        img.decoding = 'async';
-        img.src = PUBLICIDAD[indicePubli];
+        // Mientras esta se muestra, deja lista la siguiente publicidad
+        // y las fotos de la próxima página del menú
+        const prox = proximaPubli();
+        const fotosMenu = imagenesDePagina(paginaSig);
+        if (prox) precargar(prox);
+        fotosMenu.forEach((s) => precargar(s));
+        retener([...FIJAS, src, ...(prox ? [prox] : []), ...fotosMenu]);
+        return true;
       }
 
       /* ============ CICLO PRINCIPAL ============ */
       async function ciclo() {
         let pagina = 0;
-        precargarSiguiente();
+
+        // Arranque: logo y QR listos antes del primer ciclo
+        await Promise.all(FIJAS.map(precargar));
 
         while (true) {
           try {
@@ -211,16 +293,25 @@
             const paginas = Math.ceil(productos.length / CONFIG.porPagina);
             if (pagina >= paginas) pagina = 0;
 
-            // 1) Bebidas
+            // 1) Bebidas: espera a que estén las fotos de esta página
+            const fotos = imagenesDePagina(pagina);
+            await Promise.all(fotos.map(precargar));
+
             pintarPagina(pagina);
             mostrarMenu();
+
+            // Mientras se ve el menú, deja lista la próxima publicidad
+            const prox = proximaPubli();
+            if (prox) precargar(prox);
+            retener([...FIJAS, ...fotos, ...(prox ? [prox] : [])]);
+
             await esperar(CONFIG.menuMs);
             pagina = (pagina + 1) % paginas;
 
             // 2) Publicidad(es)
             for (let k = 0; k < CONFIG.publiPorTurno && PUBLICIDAD.length; k++) {
-              mostrarPubli();
-              await esperar(CONFIG.publiMs);
+              const ok = await mostrarPubli(pagina);
+              if (ok) await esperar(CONFIG.publiMs);
             }
           } catch (err) {
             console.warn('Error en el ciclo:', err);

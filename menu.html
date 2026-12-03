@@ -143,24 +143,30 @@
         publiMs: 35000,
         publiPorTurno: 4,
         porPantalla: 5,
-        avance: 4
+        avance: 4,
+        precargaMs: 8000      // máximo que se espera por una imagen antes de saltarla
       };
 
       var FONDO_MENU = './otono/MENU.webp';
       var LOGO = './LogoGalerias-removebg-preview.png';
 
+      // Imágenes que siempre se mantienen en memoria
+      var FIJAS = [FONDO_MENU, LOGO];
+
       // Para agregar una foto nueva, añade una línea aquí (imagen en ./publicidad/).
       // null = papas fritas (antes de las 3pm) o perros (después de las 3pm)
       var publicidades = [
         'SANDWICHPOLLO.webp',
+        'SANDWICHJAMONQUESO.webp',
         'ROLLTEMPURA.webp',
         'PERROSCLASICO.WEBP',
+        'SANDWICHITALIANO.webp',
         'FILADELFIAROLL.webp',
         'perros.webp',
-        //'TEQUENOS.WEBP',
+        'SANDWICHPERNIL.webp',
         'COMIDA.webp',
         'WAFFLE.webp',
-
+        'SANDWICHGOURMET.webp',
         'PAPASFRITAS.webp',
         null,                       // papas fritas o perros según la hora
         'CALIFORNIAROLL.webp',
@@ -182,15 +188,62 @@
         return new Promise(function (r) { setTimeout(r, ms); });
       }
 
-      /* ============ PRECARGA (solo lo que viene después) ============ */
+      /* ============ PRECARGA CON IMÁGENES RETENIDAS EN MEMORIA ============
+         Guardamos el objeto Image mientras lo necesitamos, así el navegador
+         no suelta la imagen decodificada y no hay parpadeo al mostrarla.
+         Solo se retiene lo que se va a usar pronto (actual + siguiente),
+         para no llenar la memoria de los televisores. */
+      var retenidas = {};   // src -> Image
+
       function precargar(src) {
+        var previa = retenidas[src];
+        if (previa && previa.complete && previa.naturalWidth > 0) {
+          return Promise.resolve(true);
+        }
+
         return new Promise(function (resolve) {
           var im = new Image();
-          im.decoding = 'async';
-          im.onload = function () { resolve(true); };
-          im.onerror = function () { resolve(false); };
+          var cargada = false;
+          var fin = false;
+          var timer = null;
+
+          function terminar(ok) {
+            if (fin) return;
+            fin = true;
+            clearTimeout(timer);
+            if (ok) retenidas[src] = im;
+            resolve(ok);
+          }
+
+          timer = setTimeout(function () { terminar(cargada); }, CONFIG.precargaMs);
+
+          im.onload = function () {
+            cargada = true;
+            // decode() deja la imagen lista para pintar (si el navegador lo soporta)
+            if (typeof im.decode === 'function') {
+              im.decode().then(function () { terminar(true); }, function () { terminar(true); });
+            } else {
+              terminar(true);
+            }
+          };
+          im.onerror = function () { terminar(false); };
           im.src = src;
         });
+      }
+
+      // Suelta de memoria todo lo que no esté en la lista
+      function retener(srcs) {
+        Object.keys(retenidas).forEach(function (k) {
+          if (srcs.indexOf(k) === -1) delete retenidas[k];
+        });
+      }
+
+      // Fuente de Google lista antes de pintar (evita ver la letra de reemplazo).
+      // Si no hay internet o tarda, sigue a los 3 segundos.
+      function fuentesListas() {
+        if (!document.fonts || !document.fonts.load) return Promise.resolve();
+        var carga = document.fonts.load('800 1em Montserrat').catch(function () {});
+        return Promise.race([carga, esperar(3000)]);
       }
 
       // Cambia el fondo solo cuando la imagen ya está lista.
@@ -257,6 +310,7 @@
         return './publicidad/' + img;
       }
 
+      // Devuelve la ruta de la imagen mostrada, o null si no se pudo cargar
       async function mostrarPublicidad() {
         var src = srcPublicidad(cpublicidad);
         cpublicidad = (cpublicidad % publicidades.length) + 1;
@@ -266,14 +320,15 @@
           listaEl.innerHTML = '';     // vacía el DOM de la lista mientras se ve la publicidad
           firmaPintada = '';
           logo.classList.remove('visible');
+          return src;
         }
-        return ok;
+        return null;
       }
 
       /* ============ CICLO PRINCIPAL ============ */
       async function ciclo() {
-        precargar(FONDO_MENU);
-        precargar(LOGO);
+        // Arranque: fuente, fondo del menú y logo listos antes del primer ciclo
+        await Promise.all([fuentesListas(), precargar(FONDO_MENU), precargar(LOGO)]);
 
         while (true) {
           try {
@@ -283,15 +338,23 @@
               await esperar(5000);
               continue;
             }
-            precargar(srcPublicidad(cpublicidad));   // deja lista la próxima publicidad
+
+            // Mientras se ve el menú, deja lista la próxima publicidad
+            var proxima = srcPublicidad(cpublicidad);
+            precargar(proxima);
+            retener(FIJAS.concat([proxima]));
             await esperar(CONFIG.menuMs);
 
             // 2) Varias publicidades seguidas
             for (var k = 0; k < CONFIG.publiPorTurno; k++) {
-              var ok = await mostrarPublicidad();
-              // precarga lo siguiente: otra publicidad, o el fondo del menú si es la última
-              precargar(k < CONFIG.publiPorTurno - 1 ? srcPublicidad(cpublicidad) : FONDO_MENU);
-              if (ok) await esperar(CONFIG.publiMs);
+              var actual = await mostrarPublicidad();
+
+              // Deja lista lo siguiente: otra publicidad, o el fondo del menú si es la última
+              var siguiente = k < CONFIG.publiPorTurno - 1 ? srcPublicidad(cpublicidad) : FONDO_MENU;
+              precargar(siguiente);
+              retener(FIJAS.concat([siguiente], actual ? [actual] : []));
+
+              if (actual) await esperar(CONFIG.publiMs);
             }
           } catch (err) {
             console.warn('Error en el ciclo:', err);
