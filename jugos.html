@@ -1,60 +1,20 @@
 <!DOCTYPE html>
 <html lang="es">
   <head>
-    <title>Bebidas</title>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="stylesheet" href="styles.css" />
-    <link rel="stylesheet" href="./styles/jugos.css" />
-    <script type="module" src="script.js"></script>
+    <title>Publicidad · TV 2</title>
+    <link rel="icon" href="data:," />
+    <style>
+      body { margin: 0; background: #000; overflow: hidden; }
+      #publicidad img { display: block; width: 100vw; height: 100vh; object-fit: cover; }
+    </style>
   </head>
-
   <body>
-    <main id="jugos">
-
-      <!-- ESCENA 1: LISTA DE PRECIOS -->
-      <section class="escena escena-menu activa" id="escenaMenu">
-        <div class="fondo" aria-hidden="true"></div>
-
-        <header class="cabecera">
-          <img class="logo" src="/logo.png" alt="Logo" decoding="async" />
-          <h1 class="titulo">BEBIDAS</h1>
-          <img class="qr" src="/images/qr-code.png" alt="Código QR" decoding="async" />
-        </header>
-
-        <div class="lista" id="lista">
-          <div class="columna" data-col="0"></div>
-          <div class="columna" data-col="1"></div>
-        </div>
-      </section>
-
-      <!-- ESCENA 2: PUBLICIDAD -->
-      <section class="escena escena-publi" id="escenaPubli" aria-hidden="true">
-        <div class="publi-imagen" id="publiImagen"></div>
-      </section>
-
-    </main>
-
+    <main id="publicidad"></main>
     <script>
     (() => {
       'use strict';
-
-      /* ============ CONFIGURACIÓN ============ */
-      const CONFIG = {
-        json: './lib/jugos.json',
-        porPagina: 12,        // máximo por pantalla (2 columnas x 6 filas)
-        menuMs: 50000,        // tiempo que se muestra la lista
-        publiMs: 50000,       // tiempo que se muestra cada publicidad
-        publiPorTurno: 1,     // publicidades seguidas antes de volver a bebidas
-        precargaMs: 8000,     // máximo que se espera por una imagen antes de saltarla
-      };
-
-      // Imágenes que siempre se mantienen en memoria (logo y QR del menú).
-      // Si el fondo del menú (.fondo) es una imagen en jugos.css, agrégala aquí.
-      const FIJAS = [
-        '/logo.png',
-        '/images/qr-code.png',
-      ];
 
       const PUBLICIDAD = [
         './publicidad/BATIDOS.webp',
@@ -65,266 +25,50 @@
         './publicidad/COMIDA.webp',
         './publicidad/lumpias.webp',
       ];
-
-      /* ============ ELEMENTOS ============ */
-      const escenaMenu  = document.getElementById('escenaMenu');
-      const escenaPubli = document.getElementById('escenaPubli');
-      const publiImagen = document.getElementById('publiImagen');
-      const columnas    = Array.from(document.querySelectorAll('.columna'));
-
-      let productos = [];
-      let indicePubli = 0;
-      let firmaDatos = '';      // para no repintar si los datos no cambiaron
-      let firmaPintada = '';
-
-      const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
-
-      /* ============ DATOS ============ */
-      async function cargarProductos() {
-        try {
-          const resp = await fetch(CONFIG.json, { cache: 'no-store' });
-          if (!resp.ok) throw new Error('HTTP ' + resp.status);
-          const texto = await resp.text();
-          const json = JSON.parse(texto);
-          const lista = json && json.data && json.data.jugos;
-          if (Array.isArray(lista) && lista.length) {
-            productos = lista;
-            firmaDatos = texto;
-          }
-        } catch (err) {
-          console.warn('No se pudo actualizar jugos.json:', err.message);
-        }
-      }
-
-      /* ============ PRECARGA CON IMÁGENES RETENIDAS EN MEMORIA ============
-         Guardamos el objeto Image mientras lo necesitamos, así el navegador
-         no suelta la imagen decodificada y no hay parpadeo al mostrarla.
-         Solo se retiene lo que se va a usar pronto (actual + siguiente),
-         para no llenar la memoria de los televisores. */
-      const retenidas = new Map(); // src -> Image
+      const DURACION_MS = 50000;
+      const pantalla = document.getElementById('publicidad');
+      const esperar = ms => new Promise(resolve => setTimeout(resolve, ms));
 
       function precargar(src) {
-        const previa = retenidas.get(src);
-        if (previa && previa.complete && previa.naturalWidth > 0) {
-          return Promise.resolve(true);
-        }
-
-        return new Promise((resolve) => {
-          const im = new Image();
-          let cargada = false;
-          let fin = false;
-
-          const terminar = (ok) => {
-            if (fin) return;
-            fin = true;
+        return new Promise(resolve => {
+          const imagen = new Image();
+          const timer = setTimeout(() => terminar(null), 8000);
+          function terminar(resultado) {
             clearTimeout(timer);
-            if (ok) retenidas.set(src, im);
-            resolve(ok);
-          };
-
-          const timer = setTimeout(() => terminar(cargada), CONFIG.precargaMs);
-
-          im.onload = () => {
-            cargada = true;
-            // decode() deja la imagen lista para pintar (si el navegador lo soporta)
-            if (typeof im.decode === 'function') {
-              im.decode().then(() => terminar(true), () => terminar(true));
-            } else {
-              terminar(true);
-            }
-          };
-          im.onerror = () => terminar(false);
-          im.src = src;
-        });
-      }
-
-      // Suelta de memoria todo lo que no esté en la lista
-      function retener(srcs) {
-        const mantener = new Set(srcs);
-        Array.from(retenidas.keys()).forEach((k) => {
-          if (!mantener.has(k)) retenidas.delete(k);
-        });
-      }
-
-      /* ============ RENDER ============ */
-      function crearPrecio(valor) {
-        const precio = document.createElement('span');
-        precio.className = 'precio';
-
-        const texto = String(valor ?? '').trim();
-        const m = texto.match(/^([\d.,]+)\s*(.*)$/);
-        const montoTxt = m ? m[1] : texto;
-        let unidadTxt = m ? m[2].trim() : '';
-        if (/^r(ef)?\.?$/i.test(unidadTxt)) unidadTxt = 'Ref';
-
-        const monto = document.createElement('span');
-        monto.className = 'monto';
-        monto.textContent = montoTxt;
-        precio.appendChild(monto);
-
-        if (unidadTxt) {
-          const unidad = document.createElement('span');
-          unidad.className = 'unidad';
-          unidad.textContent = unidadTxt;
-          precio.appendChild(unidad);
-        }
-        return precio;
-      }
-
-      function crearFila(producto) {
-        const fila = document.createElement('div');
-        fila.className = 'fila';
-
-        if (producto.imagen) {
-          const fruta = document.createElement('img');
-          fruta.className = 'fruta';
-          fruta.src = producto.imagen;
-          fruta.alt = '';
-          fruta.decoding = 'async';
-          fruta.onerror = () => fruta.remove();
-          fila.appendChild(fruta);
-        }
-
-        const desc = document.createElement('span');
-        desc.className = 'desc';
-        desc.textContent = String(producto.descripcion || '').trim();
-
-        const puntos = document.createElement('span');
-        puntos.className = 'puntos';
-
-        fila.append(desc, puntos, crearPrecio(producto.precio));
-        return fila;
-      }
-
-      function productosPorPagina() {
-        const paginas = Math.ceil(productos.length / CONFIG.porPagina);
-        return Math.ceil(productos.length / paginas);
-      }
-
-      function itemsDePagina(pagina) {
-        const porPag = productosPorPagina();
-        const inicio = pagina * porPag;
-        return productos.slice(inicio, inicio + porPag);
-      }
-
-      // Fotos de las frutas de una página (para precargarlas)
-      function imagenesDePagina(pagina) {
-        return itemsDePagina(pagina).map((p) => p.imagen).filter(Boolean);
-      }
-
-      function pintarPagina(pagina) {
-        // Si es la misma página con los mismos datos, no se toca el DOM
-        const firma = pagina + '|' + firmaDatos;
-        if (firma === firmaPintada) return;
-        firmaPintada = firma;
-
-        const porPag = productosPorPagina();
-        const items = itemsDePagina(pagina);
-        const porColumna = Math.ceil(porPag / columnas.length);
-
-        columnas.forEach((col, c) => {
-          const frag = document.createDocumentFragment();
-          items.slice(c * porColumna, (c + 1) * porColumna)
-               .forEach((p) => frag.appendChild(crearFila(p)));
-          col.replaceChildren(frag);
-        });
-      }
-
-      /* ============ ESCENAS (cambio directo) ============ */
-      function mostrarMenu() {
-        escenaPubli.classList.remove('activa');
-        escenaPubli.setAttribute('aria-hidden', 'true');
-        escenaMenu.classList.add('activa');
-        escenaMenu.removeAttribute('aria-hidden');
-        // Libera la imagen de publicidad de la memoria mientras no se ve
-        publiImagen.style.backgroundImage = '';
-      }
-
-      function proximaPubli() {
-        return PUBLICIDAD.length ? PUBLICIDAD[indicePubli % PUBLICIDAD.length] : null;
-      }
-
-      // paginaSig = página del menú que toca después de la publicidad
-      async function mostrarPubli(paginaSig) {
-        let src = null;
-        for (let intento = 0; intento < PUBLICIDAD.length; intento++) {
-          const candidata = PUBLICIDAD[indicePubli % PUBLICIDAD.length];
-          indicePubli = (indicePubli + 1) % PUBLICIDAD.length;
-          if (await precargar(candidata)) {
-            src = candidata;
-            break;
+            imagen.onload = imagen.onerror = null;
+            resolve(resultado);
           }
-          console.warn('No se pudo cargar la imagen:', candidata);
-        }
-        if (!src) return false;
-
-        publiImagen.style.backgroundImage = `url('${src}')`;
-        escenaMenu.classList.remove('activa');
-        escenaMenu.setAttribute('aria-hidden', 'true');
-        escenaPubli.classList.add('activa');
-        escenaPubli.removeAttribute('aria-hidden');
-
-        // Mientras esta se muestra, deja lista la siguiente publicidad
-        // y las fotos de la próxima página del menú
-        const prox = proximaPubli();
-        const fotosMenu = imagenesDePagina(paginaSig);
-        if (prox) precargar(prox);
-        fotosMenu.forEach((s) => precargar(s));
-        retener([...FIJAS, src, ...(prox ? [prox] : []), ...fotosMenu]);
-        return true;
+          imagen.onload = () => terminar(imagen);
+          imagen.onerror = () => terminar(null);
+          imagen.alt = 'Publicidad';
+          imagen.src = src;
+        });
       }
 
-      /* ============ CICLO PRINCIPAL ============ */
       async function ciclo() {
-        let pagina = 0;
-
-        // Arranque: logo y QR listos antes del primer ciclo
-        await Promise.all(FIJAS.map(precargar));
-
+        let indice = 0;
+        let duracionActual = Promise.resolve();
         while (true) {
-          try {
-            await cargarProductos();
-
-            if (!productos.length) {
-              await esperar(5000);
-              continue;
-            }
-
-            const paginas = Math.ceil(productos.length / CONFIG.porPagina);
-            if (pagina >= paginas) pagina = 0;
-
-            // 1) Bebidas: espera a que estén las fotos de esta página
-            const fotos = imagenesDePagina(pagina);
-            await Promise.all(fotos.map(precargar));
-
-            pintarPagina(pagina);
-            mostrarMenu();
-
-            // Mientras se ve el menú, deja lista la próxima publicidad
-            const prox = proximaPubli();
-            if (prox) precargar(prox);
-            retener([...FIJAS, ...fotos, ...(prox ? [prox] : [])]);
-
-            await esperar(CONFIG.menuMs);
-            pagina = (pagina + 1) % paginas;
-
-            // 2) Publicidad(es)
-            for (let k = 0; k < CONFIG.publiPorTurno && PUBLICIDAD.length; k++) {
-              const ok = await mostrarPubli(pagina);
-              if (ok) await esperar(CONFIG.publiMs);
-            }
-          } catch (err) {
-            console.warn('Error en el ciclo:', err);
-            await esperar(5000);
+          // Preparar la siguiente imagen mientras sigue visible la anterior.
+          const src = PUBLICIDAD[indice];
+          const imagen = await precargar(src);
+          if (imagen) {
+            await duracionActual;
+            pantalla.replaceChildren(imagen);
+            console.info(`[Publicidad] ${indice + 1}/${PUBLICIDAD.length}: ${src}`);
+            duracionActual = esperar(DURACION_MS);
+          } else {
+            console.warn('[Publicidad] No se pudo cargar:', src);
           }
+          indice = (indice + 1) % PUBLICIDAD.length;
+          if (!imagen && indice === 0) await esperar(5000);
         }
       }
 
       ciclo();
     })();
     </script>
-
-  <!-- Mural sincronizado: TV 2 de 4 -->
-  <script src="./mural-sync.js" data-col="1" data-fila="0"></script>
-</body>
+    <!-- Mural sincronizado: TV 2 de 4 -->
+    <script src="./mural-sync.js" data-col="1" data-fila="0"></script>
+  </body>
 </html>
