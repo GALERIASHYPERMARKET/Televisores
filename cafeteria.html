@@ -1,160 +1,163 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <link rel="stylesheet" href="./styles/cafeteria.css" />
-    <script src="https://cdn.jsdelivr.net/npm/@splidejs/splide@4.1.4/dist/js/splide.min.js"></script>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@splidejs/splide@4.1.4/dist/css/splide.min.css">
-      <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/SplitText.min.js"></script>
 
-    <title>Cafeteria</title>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <link rel="stylesheet" href="./styles/cafeteria.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@splidejs/splide@4.1.4/dist/js/splide.min.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@splidejs/splide@4.1.4/dist/css/splide.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/SplitText.min.js"></script>
+
+  <title>Cafeteria</title>
 </head>
+
 <body class="body">
-    <section class="cafes">
-        <div class="logoDescripcion">
-             <img id="image" src="./publicidad/bebidasgaleria.webp" alt="logoG">
-        </div>
-    </section>
+  <section class="cafes">
+    <div class="logoDescripcion">
+      <img id="image" src="./publicidad/bebidasgaleria.webp" alt="logoG">
+    </div>
+  </section>
 
 </body>
 
 <script>
-    var state=true;
+  var state = true;
 
-    gsap.fromTo(".cafes", {x:-2000},{x: 0, duration: 2,ease:"power2.inOut"});
-     gsap.fromTo(".imagenes", {x:2000},{x: 0, duration: 2,ease:"power2.inOut"});
+  gsap.fromTo(".cafes", { x: -2000 }, { x: 0, duration: 2, ease: "power2.inOut" });
+  gsap.fromTo(".imagenes", { x: 2000 }, { x: 0, duration: 2, ease: "power2.inOut" });
 
-     gsap.fromTo(".logoDescripcion",
-        {
-            x:900,
-           
-        },
-        {
-            x:0,
-            opacity:1,
-            delay:2,
-            duration:2.5,
-            ease:"power2.inOut"
-        }
-     )
+  gsap.fromTo(".logoDescripcion",
+    {
+      x: 900,
 
-     gsap.registerPlugin(SplitText);
+    },
+    {
+      x: 0,
+      opacity: 1,
+      delay: 2,
+      duration: 2.5,
+      ease: "power2.inOut"
+    }
+  )
 
-     let split= SplitText.create(".titulo",{type:"chars"});
-     let split2=SplitText.create(".subtitulo",{type:"chars"});
-     let split3= SplitText.create(".elemento",{type:"chars"});
+  gsap.registerPlugin(SplitText);
 
-    gsap.from(split.chars, {
+  let split = SplitText.create(".titulo", { type: "chars" });
+  let split2 = SplitText.create(".subtitulo", { type: "chars" });
+  let split3 = SplitText.create(".elemento", { type: "chars" });
+
+  gsap.from(split.chars, {
     y: 150,
     opacity: 0,
-    duration: 0.7, 
+    duration: 0.7,
     ease: "power4",
     stagger: 0.04,
-    delay:3
+    delay: 3
   })
-gsap.from(split2.chars, {
+  gsap.from(split2.chars, {
     y: 150,
     opacity: 0,
-    duration: 0.7, 
+    duration: 0.7,
     ease: "power4",
     stagger: 0.04,
-    delay:3.4
+    delay: 3.4
   })
-    
-gsap.from(split3.chars, {
+
+  gsap.from(split3.chars, {
     x: 150,
     opacity: 0,
-    duration: 0.7, 
+    duration: 0.7,
     ease: "power4",
     stagger: 0.04,
-    delay:4
+    delay: 4
   })
-    
+
 </script>
 
 <script>
-(function () {
-  'use strict';
+    (function () {
+      'use strict';
 
-  /* ============ CONFIGURACIÓN ============ */
-  var CONFIG = {
-    carpeta: './publicidad/',   // carpeta donde están las imágenes
-    cambioMs: 15000         // tiempo que se muestra cada imagen
-  };
+      /* ============ CONFIGURACIÓN ============ */
+      var CONFIG = {
+        carpeta: './publicidad/',   // carpeta donde están las imágenes
+        cambioMs: 15000         // tiempo que se muestra cada imagen
+      };
 
-  // ===== LISTA DE IMÁGENES (solo .webp) =====
-  // Para agregar una imagen nueva, solo añade una línea aquí
-  // (el archivo debe estar en ./publicidad/).
-  var imagenes = [
-    'bebidasgaleria.webp',
-    // 'otraimagen.webp',
-  ];
+      // ===== LISTA DE IMÁGENES (solo .webp) =====
+      // Para agregar una imagen nueva, solo añade una línea aquí
+      // (el archivo debe estar en ./publicidad/).
+      var imagenes = [
+        'bebidasgaleria.webp',
+        // 'otraimagen.webp',
+      ];
 
-  /* ============ ELEMENTOS Y ESTADO ============ */
-  var imgEl = document.getElementById('image');
-  var indice = 0;
-  var actual = null;
+      /* ============ ELEMENTOS Y ESTADO ============ */
+      var imgEl = document.getElementById('image');
+      var indice = 0;
+      var actual = null;
 
-  function esperar(ms) {
-    return new Promise(function (r) { setTimeout(r, ms); });
-  }
+      function esperar(ms) {
+        return new Promise(function (r) { setTimeout(r, ms); });
+      }
 
-  /* ============ PRECARGA ============ */
-  // Si una imagen falla no se guarda en caché, para reintentar en el próximo ciclo.
-  var cache = {};
-  function precargar(src) {
-    if (!cache[src]) {
-      cache[src] = new Promise(function (resolve) {
-        var im = new Image();
-        im.onload = function () { resolve(true); };
-        im.onerror = function () { delete cache[src]; resolve(false); };
-        im.src = src;
-      });
-    }
-    return cache[src];
-  }
+      /* ============ PRECARGA ============ */
+      // Si una imagen falla no se guarda en caché, para reintentar en el próximo ciclo.
+      var cache = {};
+      function precargar(src) {
+        if (!cache[src]) {
+          cache[src] = new Promise(function (resolve) {
+            var im = new Image();
+            im.onload = function () { resolve(true); };
+            im.onerror = function () { delete cache[src]; resolve(false); };
+            im.src = src;
+          });
+        }
+        return cache[src];
+      }
 
-  // Devuelve la próxima imagen de la lista que sí cargue; las que fallan se saltan.
-  async function siguienteImagen() {
-    for (var i = 0; i < imagenes.length; i++) {
-      var src = CONFIG.carpeta + imagenes[indice];
-      indice = (indice + 1) % imagenes.length;
-      if (await precargar(src)) return src;
-      console.warn('No se pudo cargar la imagen:', src);
-    }
-    return null;
-  }
+      // Devuelve la próxima imagen de la lista que sí cargue; las que fallan se saltan.
+      async function siguienteImagen() {
+        for (var i = 0; i < imagenes.length; i++) {
+          var src = CONFIG.carpeta + imagenes[indice];
+          indice = (indice + 1) % imagenes.length;
+          if (await precargar(src)) return src;
+          console.warn('No se pudo cargar la imagen:', src);
+        }
+        return null;
+      }
 
-  function desvanecer(a) {
-    return new Promise(function (resolve) {
-      gsap.to(imgEl, { opacity: a, duration: 0.6, onComplete: resolve });
-    });
-  }
+      function desvanecer(a) {
+        return new Promise(function (resolve) {
+          gsap.to(imgEl, { opacity: a, duration: 0.6, onComplete: resolve });
+        });
+      }
 
-  /* ============ CICLO ============ */
-  async function ciclo() {
-    imagenes.forEach(function (n) { precargar(CONFIG.carpeta + n); });
+      /* ============ CICLO ============ */
+      async function ciclo() {
+        imagenes.forEach(function (n) { precargar(CONFIG.carpeta + n); });
 
-    var primera = await siguienteImagen();
-    if (primera) { imgEl.src = primera; actual = primera; }
+        var primera = await siguienteImagen();
+        if (primera) { imgEl.src = primera; actual = primera; }
 
-    if (imagenes.length < 2) return;   // con una sola imagen no hay nada que rotar
+        if (imagenes.length < 2) return;   // con una sola imagen no hay nada que rotar
 
-    while (true) {
-      await esperar(CONFIG.cambioMs);
-      var src = await siguienteImagen();
-      if (!src || src === actual) continue;
+        while (true) {
+          await esperar(CONFIG.cambioMs);
+          var src = await siguienteImagen();
+          if (!src || src === actual) continue;
 
-      await desvanecer(0);
-      imgEl.src = src;
-      actual = src;
-      await desvanecer(1);
-    }
-  }
+          await desvanecer(0);
+          imgEl.src = src;
+          actual = src;
+          await desvanecer(1);
+        }
+      }
 
-  ciclo();
-})();
+      ciclo();
+    })();
 </script>
+
 </html>

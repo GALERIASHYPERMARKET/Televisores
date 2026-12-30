@@ -19,7 +19,7 @@
   const FILAS = 1;
   const col = Number.parseInt(script.dataset.col, 10);
   const fila = Number.parseInt(script.dataset.fila || '0', 10);
-  const imagePath = script.dataset.image || './publicidad/mural.webp';
+  const imagePath = script.dataset.image || './publicidad/mural-navidad-2027.webp';
 
   if (!Number.isInteger(col) || col < 0 || col >= COLS || fila !== 0) {
     console.error('[Mural] Configuración de cuadrante inválida:', { col, fila });
